@@ -1,0 +1,75 @@
+{
+  "format_version": 1,
+  "validation_split": "val_logits.npz",
+  "method": {
+    "ensemble": "mean of each member model's softmax probabilities",
+    "temperature": "fit one scalar per profile by minimizing validation negative log-likelihood",
+    "threshold": "10th percentile of maximum calibrated validation probability; lower scores request human review"
+  },
+  "profiles": {
+    "baseline": {
+      "member_models": [
+        {
+          "key": "models/runs/C_bg_s42",
+          "architecture": "mobilenetv2"
+        },
+        {
+          "key": "models/runs/D_ft_bg_s42",
+          "architecture": "resnet50"
+        },
+        {
+          "key": "models/runs/EffNet_bg_s42",
+          "architecture": "efficientnetb0"
+        }
+      ],
+      "model_count": 3,
+      "validation_samples": 476,
+      "temperature": 0.917898599716716,
+      "threshold": 0.6539248081811114,
+      "threshold_percentile": 10,
+      "validation_accepted_samples": 428,
+      "validation_coverage": 0.8991596638655462,
+      "validation_accuracy": 0.8886554621848739,
+      "validation_accepted_accuracy": 0.9392523364485982,
+      "name": "A｜原設定集成"
+    },
+    "balanced": {
+      "member_models": [
+        {
+          "key": "models/runs/C_bg_s42",
+          "architecture": "mobilenetv2"
+        },
+        {
+          "key": "models/runs/D_ft_bg_s42",
+          "architecture": "resnet50"
+        },
+        {
+          "key": "models/runs/EffNet_bg_s42",
+          "architecture": "efficientnetb0"
+        },
+        {
+          "key": "models/runs_depth/C_bg_s42",
+          "architecture": "mobilenetv2"
+        },
+        {
+          "key": "models/runs_depth/D_ft_bg_s42",
+          "architecture": "resnet50"
+        },
+        {
+          "key": "models/runs_depth/EffNet_bg_s42",
+          "architecture": "efficientnetb0"
+        }
+      ],
+      "model_count": 6,
+      "validation_samples": 476,
+      "temperature": 0.7023607050488327,
+      "threshold": 0.7359021254289371,
+      "threshold_percentile": 10,
+      "validation_accepted_samples": 428,
+      "validation_coverage": 0.8991596638655462,
+      "validation_accuracy": 0.9264705882352942,
+      "validation_accepted_accuracy": 0.955607476635514,
+      "name": "A+B｜兩種層數合併"
+    }
+  }
+}

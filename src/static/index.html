@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ed">
+  <meta name="description" content="上傳茶葉照片，查看四類辨識結果與模型關注區域。">
+  <title>茶葉研究室｜Tea Leaf AI</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261226.9">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="sidebar">
+      <a class="brand" href="/" aria-label="Tea Leaf AI 首頁">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M39 8C23 7 11 14 9 27c-1 7 4 12 11 11C33 36 40 23 39 8Z"/><path d="M11 39c7-9 13-14 22-21M21 28c-1-5-4-8-9-10M25 24c5 1 9 4 11 9"/></svg></span>
+        <span class="brand-copy"><strong>Tea Leaf AI</strong><small>茶葉研究室 · B09</small></span>
+      </a>
+      <nav class="main-nav" aria-label="主要功能">
+        <button class="nav-item active" data-page="workspace" type="button"><span class="nav-icon" aria-hidden="true">◈</span>葉片辨識</button>
+        <button class="nav-item" data-page="research" type="button"><span class="nav-icon" aria-hidden="true">⌁</span>研究結果</button>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span><span>模型已就緒</span></div>
+    </header>
+
+    <main class="main-content">
+      <section class="page active" id="workspace-page">
+        <header class="page-heading hero-heading">
+          <div class="hero-copy">
+            <h1>茶葉狀況辨識</h1>
+            <p>上傳葉片照片，查看四類辨識與模型關注區域。</p>
+            <button class="share-chip" id="share-link" type="button" title="複製目前網址分享"><span aria-hidden="true">↗</span>複製分享連結</button>
+          </div>
+          <figure class="hero-image"><img src="/static/tea-leaf-hero.webp" alt="茶樹葉片示意照片"><div class="hero-image-wash" aria-hidden="true"></div></figure>
+        </header>
+
+        <div class="workspace-grid">
+          <section class="panel input-panel">
+            <div class="panel-title-row">
+              <div class="panel-heading"><span class="step-number">01</span><h2>上傳葉片</h2></div>
+              <span class="tiny-label">JPG · PNG · WEBP</span>
+            </div>
+            <label class="dropzone" id="dropzone" for="image-file">
+              <input id="image-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+              <span class="upload-art" aria-hidden="true"><svg viewBox="0 0 56 56"><rect x="7" y="9" width="42" height="38" rx="8"/><circle cx="20" cy="21" r="4"/><path d="m11 41 12-12 8 8 6-6 9 10"/></svg></span>
+              <strong>拖曳照片到這裡</strong><span class="drop-hint">或點擊選取圖片</span><small>單張上限 12 MB</small>
+            </label>
+            <div class="sample-area" id="sample-area">
+              <div class="sample-heading"><strong>合成試用圖</strong><span>點選即可辨識</span></div>
+              <div class="sample-grid">
+                <button class="sample-card" type="button" data-sample="/static/samples/healthy.webp" data-name="健康葉範例.webp"><img src="/static/samples/healthy.webp" alt="健康茶葉範例"><span>健康葉</span></button>
+                <button class="sample-card" type="button" data-sample="/static/samples/red-spider.webp" data-name="紅蜘蛛危害範例.webp"><img src="/static/samples/red-spider.webp" alt="紅蜘蛛危害範例"><span>紅蜘蛛危害</span></button>
+                <button class="sample-card" type="button" data-sample="/static/samples/skeletonization.webp" data-name="葉片骨骼化範例.webp"><img src="/static/samples/skeletonization.webp" alt="葉片骨骼化範例"><span>葉片骨骼化</span></button>
+                <button class="sample-card" type="button" data-sample="/static/samples/sun-scorch.webp" data-name="日照灼傷範例.webp"><img src="/static/samples/sun-scorch.webp" alt="日照灼傷範例"><span>日照灼傷</span></button>
+              </div>
+            </div>
+            <div class="preview-wrap hidden" id="preview-wrap">
+              <div class="preview-top"><span>已選擇照片</span><button id="remove-image" class="text-button" type="button">移除</button></div>
+              <img id="image-preview" alt="待分析的茶葉照片"><div class="file-meta" id="file-meta"></div>
+            </div>
+
+            <div class="settings-block">
+              <label class="field-label" for="profile">模型組合</label>
+              <select id="profile" class="select-input">
+                <option value="balanced">6 個模型一起判斷（建議）</option>
+                <option value="baseline">3 個模型一起判斷</option>
+              </select>
+              <div class="setting-note" id="profile-note">MobileNetV2、ResNet50、EfficientNet-B0</div>
+            </div>
+
+            <div class="sliders-block">
+              <div class="control-row">
+                <label class="field-label" for="brightness">亮度 <span id="brightness-value">1.0×</span></label>
+                <div class="range-hints"><span>較暗</span><span>較亮</span></div>
+                <input id="brightness" type="range" min="0.3" max="2" step="0.1" value="1">
+              </div>
+              <div class="control-row">
+                <label class="field-label" for="blur">高斯模糊 <span id="blur-value">σ 0.0</span></label>
+                <div class="range-hints"><span>清晰</span><span>較模糊</span></div>
+                <input id="blur" type="range" min="0" max="4" step="0.5" value="0">
+              </div>
+            </div>
+
+            <label class="check-row"><input id="explain" type="checkbox" checked><span class="fake-check" aria-hidden="true"></span><span class="check-copy"><strong>產生 Grad-CAM 關注圖</strong><small>會增加分析時間</small></span></label>
+            <button id="predict-button" class="primary-button" type="button" disabled><span>開始辨識</span><span aria-hidden="true">↗</span></button>
+          </section>
+
+          <section class="panel result-panel" aria-live="polite">
+            <div class="panel-title-row">
+              <div class="panel-heading"><span class="step-number">02</span><h2>辨識結果</h2></div>
+              <span id="result-model-tag" class="model-tag">尚未分析</span>
+            </div>
+            <div id="empty-result" class="empty-result"><div class="empty-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M51 11C29 10 15 19 13 36c-1 10 5 17 15 16 18-2 25-20 23-41Z"/><path d="M15 52c10-13 18-20 31-30"/></svg></div><strong id="empty-title">等待葉片照片</strong><p id="empty-message">選取照片後，辨識結果會顯示在這裡。</p></div>
+            <div id="result-content" class="hidden">
+              <div class="prediction-card" id="prediction-card">
+                <div class="prediction-copy"><div class="prediction-kicker">模型最可能的類別 <span id="status-badge" class="status-badge"></span></div><h3 id="prediction-name">—</h3><p id="prediction-description"></p></div>
+                <div class="confidence-ring" id="confidence-ring"><strong id="confidence-value">—</strong><span>信心分數</span></div>
+              </div>
+              <div id="quality-warning" class="quality-warning hidden"></div>
+              <div class="result-section-head"><h3>四類機率</h3><span>驗證集校正</span></div>
+              <div id="probability-list" class="probability-list"></div>
+              <div class="top-two-row"><div><span class="top-two-label">前兩名</span><strong id="top-two-text">—</strong></div><span id="threshold-text" class="threshold-text"></span></div>
+              <details class="notice-details"><summary>判讀說明</summary><p id="notice-box"></p></details>
+              <div id="gradcam-block" class="gradcam-block hidden" aria-live="polite">
+                <div class="result-section-head"><h3>模型關注區域</h3><span id="gradcam-model-note" class="tiny-label"></span></div>
+                <p id="gradcam-caption" class="gradcam-caption">每張熱力圖對應一個模型版本。</p>
+                <div id="gradcam-groups" class="gradcam-groups"></div>
+              </div>
+            </div>
+            <div id="loading-state" class="loading-state hidden"><span class="spinner" aria-hidden="true"></span><strong>模型正在分析影像</strong><span>正在計算四類分數</span></div>
+          </section>
+        </div>
+        <footer class="page-footer"><span>Tea Leaf AI · 研究輔助工具</span><span>不取代專業病蟲害診斷</span></footer>
+      </section>
+
+      <section class="page" id="research-page">
+        <header class="page-heading research-heading"><div><h1>研究結果</h1><p>正式測試、合成情境與跨資料集表現。</p></div></header>
+        <section class="research-intro"><span class="research-spark" aria-hidden="true">✳</span><div><strong>不同拍攝情境，模型表現會改變。</strong><p>合成影像與跨資料集結果僅供研究參考，不代表實際茶園準確率。</p></div></section>
+        <section class="panel metrics-panel">
+          <div class="panel-title-row"><div class="panel-heading"><span class="step-number">A</span><h2>模型組合比較</h2></div><span class="tiny-label">三個種子平均</span></div>
+          <div class="table-scroll"><table class="metrics-table"><thead><tr><th>測試資料</th><th>3 個模型一起判斷</th><th>6 個模型一起判斷（建議）</th><th>說明</th></tr></thead><tbody id="benchmark-rows"></tbody></table></div>
+          <div class="table-footnote">TeaLeaf-4 471 張 · E5 合成影像 160 張 · E9 跨資料集 1,873 張</div>
+        </section>
+        <details class="panel findings-panel"><summary class="panel-title-row"><div class="panel-heading"><span class="step-number">E</span><h2>E1–E9 實驗觀察</h2></div><span class="details-action">展開內容 <span aria-hidden="true">＋</span></span></summary><div class="findings-grid">
+          <article class="finding"><span>E1 · 模型比較</span><strong>A+B 兼顧白底與合成情境</strong><p>正式測試 91.5%、合成圖 90.0%；不同資料情境沒有同一組模型都最高。</p></article>
+          <article class="finding"><span>E2 · 影像擾動</span><strong>模糊造成最大下降</strong><p>σ=4 時 Macro-F1 降至 0.483；亮度改變相對較能承受。</p></article>
+          <article class="finding"><span>E3 · 訓練策略</span><strong>背景替換改善合成測試</strong><p>E5 由 54.8% 升至 83.5%；白底測試沒有同幅度的提升。</p></article>
+          <article class="finding"><span>E4 · Grad-CAM</span><strong>熱區只能當作線索</strong><p>熱力圖可能溢出葉片邊緣，無法證明模型理解病因。</p></article>
+          <article class="finding"><span>E5 · 合成情境</span><strong>160 張 AI 影像壓力測試</strong><p>涵蓋四類與五種場景，不代表真實茶園表現。</p></article>
+          <article class="finding"><span>E6 · 信心與拒判</span><strong>低信心時保留覆核流程</strong><p>門檻由驗證集決定；保留約 88% 照片時，正式測試準確率約 93.9%。</p></article>
+          <article class="finding"><span>E7 · 訓練資料量</span><strong>更多資料仍有幫助</strong><p>MobileNetV2 Macro-F1 從 10% 資料量的 0.830 升至 70% 的 0.888。</p></article>
+          <article class="finding"><span>E8 · 捷徑檢查</span><strong>單看背景線索表現低</strong><p>背景 8 個像素的準確率為 23.7%，低於最大類別基準 35.0%。</p></article>
+          <article class="finding"><span>E9 · 跨資料集</span><strong>換資料來源後表現下降</strong><p>A+B 為 64.0%；資料含可能錯誤標籤，也沒有骨骼化類別。</p></article>
+        </div></details>
+        <details class="panel limitations-panel"><summary class="panel-title-row"><div class="panel-heading"><span class="step-number">!</span><h2>使用限制</h2></div><span class="details-action">展開內容 <span aria-hidden="true">＋</span></span></summary><ul id="limitations-list" class="limitations-list"></ul></details>
+        <section class="panel sources-panel"><div class="panel-title-row"><div class="panel-heading"><span class="step-number">↗</span><h2>資料來源</h2></div></div><div id="sources-list" class="sources-list"></div></section>
+        <footer class="page-footer"><span>Tea Leaf AI · B09</span><span>模型結果依據固定測試集</span></footer>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden" role="alert"></div>
+  <script src="/static/app.js?v=20261226.5" defer></script>
+</body>
+</html>
