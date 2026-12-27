@@ -96,16 +96,29 @@ class InferenceEngine:
 
     @staticmethod
     def _load_model(key: str, architecture: str) -> torch.nn.Module:
-        """Memory-map a checkpoint and release it after that member is evaluated."""
-        model = build_model(architecture).to(DEVICE)
+        """Memory-map a checkpoint without holding a second copy of its parameters."""
         model_path = ROOT / key / "model.pt"
-        state = torch.load(
-            model_path,
-            map_location=DEVICE,
-            weights_only=True,
-            mmap=True,
-        )
-        model.load_state_dict(state)
+        if DEVICE == "cpu":
+            # Construct on meta so model initialization doesn't allocate a duplicate
+            # parameter set before the memory-mapped checkpoint is attached.
+            with torch.device("meta"):
+                model = build_model(architecture)
+            state = torch.load(
+                model_path,
+                map_location="cpu",
+                weights_only=True,
+                mmap=True,
+            )
+            model.load_state_dict(state, assign=True)
+        else:
+            model = build_model(architecture).to(DEVICE)
+            state = torch.load(
+                model_path,
+                map_location=DEVICE,
+                weights_only=True,
+                mmap=True,
+            )
+            model.load_state_dict(state)
         del state
         model.eval()
         return model
