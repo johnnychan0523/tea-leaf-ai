@@ -45,18 +45,19 @@ function hideResult() {
 }
 
 function selectFile(file) {
-  if (!file) return;
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+  if (!file) return false;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase()) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
     showToast('目前支援 JPG、PNG、WEBP 圖片。');
-    return;
+    return false;
   }
   if (file.size > 12 * 1024 * 1024) {
     showToast('圖片超過 12 MB，請縮小後再上傳。');
-    return;
+    return false;
   }
   state.file = file;
   state.settingsVersion += 1;
-  if (state.predicting) state.pendingAuto = true;
+  clearTimeout(state.autoTimer);
+  state.pendingAuto = false;
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = URL.createObjectURL(file);
   byId('image-preview').src = state.previewUrl;
@@ -67,6 +68,7 @@ function selectFile(file) {
   byId('predict-button').disabled = false;
   updatePreviewFilter();
   hideResult();
+  return true;
 }
 
 function clearFile() {
@@ -105,6 +107,7 @@ function scheduleAutoPrediction(delay = 500) {
 
 function settingsChanged(autoUpdate = true) {
   state.settingsVersion += 1;
+  if (!autoUpdate) state.pendingAuto = false;
   markResultStale();
   if (autoUpdate) scheduleAutoPrediction();
 }
@@ -126,7 +129,7 @@ document.querySelectorAll('.sample-card').forEach(button => button.addEventListe
     const response = await fetch(button.dataset.sample);
     if (!response.ok) throw new Error('範例照片讀取失敗');
     const blob = await response.blob();
-    selectFile(new File([blob], button.dataset.name, { type: blob.type || 'image/webp' }));
+    if (selectFile(new File([blob], button.dataset.name, { type: 'image/webp' }))) runPrediction();
   } catch {
     showToast('範例照片讀取失敗，請稍後再試。');
   } finally {
@@ -143,13 +146,15 @@ function updatePreviewFilter() {
 byId('brightness').addEventListener('input', event => {
   byId('brightness-value').textContent = `${Number(event.target.value).toFixed(1)}×`;
   updatePreviewFilter();
-  settingsChanged();
+  clearTimeout(state.autoTimer);
+  settingsChanged(false);
 });
 byId('brightness').addEventListener('change', () => scheduleAutoPrediction(120));
 byId('blur').addEventListener('input', event => {
   byId('blur-value').textContent = `σ ${Number(event.target.value).toFixed(1)}`;
   updatePreviewFilter();
-  settingsChanged();
+  clearTimeout(state.autoTimer);
+  settingsChanged(false);
 });
 byId('blur').addEventListener('change', () => scheduleAutoPrediction(120));
 byId('profile').addEventListener('change', () => {
@@ -293,8 +298,6 @@ async function runPrediction() {
     if (!response.ok) throw new Error(data.detail || '無法分析這張照片');
     if (requestVersion === state.settingsVersion && requestFile === state.file) {
       renderResult(data);
-    } else if (state.file) {
-      state.pendingAuto = true;
     }
   } catch (error) {
     if (requestVersion === state.settingsVersion && requestFile === state.file) {
@@ -304,12 +307,10 @@ async function runPrediction() {
       byId('empty-result').classList.remove('hidden');
       byId('empty-result').classList.add('error');
       byId('empty-title').textContent = '無法分析，請換一張照片';
-      byId('empty-message').textContent = '照片格式或內容無法讀取，請選擇其他照片。';
+      byId('empty-message').textContent = error.message || '伺服器暫時無法完成分析，請稍後再試。';
       byId('result-model-tag').textContent = '無法分析，請換一張照片';
       byId('result-model-tag').classList.add('error');
       showToast(error.message || '無法分析這張照片，請換一張再試。');
-    } else if (state.file) {
-      state.pendingAuto = true;
     }
   } finally {
     state.predicting = false;

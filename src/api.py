@@ -5,6 +5,9 @@ import base64
 from contextlib import asynccontextmanager
 from io import BytesIO
 import gc
+import os
+import hashlib
+from collections import OrderedDict
 import json
 import threading
 from pathlib import Path
@@ -14,6 +17,7 @@ from PIL import Image, ImageEnhance, ImageOps
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 import torch
 import torch.nn.functional as F
 from torchvision.transforms.functional import gaussian_blur
@@ -74,6 +78,9 @@ class InferenceEngine:
         self.profile_members: dict[str, list[tuple[str, str]]] = {}
         self.calibration: dict[str, dict[str, float]] = {}
         self.lock = threading.RLock()
+        self.probability_cache = OrderedDict()
+        if DEVICE == "cpu":
+            torch.set_num_threads(max(1, int(os.environ.get("TEA_TORCH_THREADS", "1"))))
         self._load_models()
         self._load_validation_calibration()
 
@@ -169,12 +176,23 @@ class InferenceEngine:
         x = self._transform(image, brightness, blur_sigma)
         member_probabilities = []
         maps = []
+        normalized = normalize(x)
+        fingerprint = hashlib.sha256(x.detach().cpu().numpy().tobytes()).digest()
         with self.lock:
             for key, architecture in self.profile_members[profile_id]:
+                cache_key = (fingerprint, key)
+                if not explain and cache_key in self.probability_cache:
+                    self.probability_cache.move_to_end(cache_key)
+                    member_probabilities.append(self.probability_cache[cache_key])
+                    continue
                 model = self._load_model(key, architecture)
                 with torch.inference_mode():
-                    logits = model(normalize(x))
-                    probabilities = torch.softmax(logits, dim=1)[0].cpu().numpy()
+                    logits = model(normalized)
+                    probabilities = torch.softmax(logits, dim=1)[0].cpu().numpy().copy()
+                self.probability_cache[cache_key] = probabilities
+                self.probability_cache.move_to_end(cache_key)
+                while len(self.probability_cache) > 256:
+                    self.probability_cache.popitem(last=False)
                 member_probabilities.append(probabilities)
                 if explain:
                     model_class_index = int(np.argmax(probabilities))
@@ -267,7 +285,7 @@ class InferenceEngine:
         overlay = np.clip(base * (1 - alpha) + color * alpha, 0, 255).astype(np.uint8)
         out = Image.fromarray(overlay)
         buffer = BytesIO()
-        out.save(buffer, format="PNG", optimize=True)
+        out.save(buffer, format="PNG", compress_level=1)
         return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
@@ -366,6 +384,6 @@ async def predict(
     if engine is None:
         raise HTTPException(status_code=503, detail="模型仍在載入，請稍後再試。")
     try:
-        return engine.predict(image, profile, brightness, blur_sigma, explain)
+        return await run_in_threadpool(engine.predict, image, profile, brightness, blur_sigma, explain)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"影像分析失敗：{exc}") from exc
