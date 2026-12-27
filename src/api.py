@@ -72,13 +72,15 @@ def _softmax_np(z: np.ndarray) -> np.ndarray:
 
 
 class InferenceEngine:
-    """Loads only one saved seed-42 checkpoint at a time to limit peak RAM."""
+    """Runs seed-42 ensembles and keeps a bounded LRU of loaded checkpoints."""
 
     def __init__(self) -> None:
         self.profile_members: dict[str, list[tuple[str, str]]] = {}
         self.calibration: dict[str, dict[str, float]] = {}
         self.lock = threading.RLock()
         self.probability_cache = OrderedDict()
+        self.loaded_models: OrderedDict[str, torch.nn.Module] = OrderedDict()
+        self.model_cache_size = min(2 * len(MEMBERS), max(0, int(os.environ.get("TEA_MODEL_CACHE_SIZE", "6"))))
         if DEVICE == "cpu":
             torch.set_num_threads(max(1, int(os.environ.get("TEA_TORCH_THREADS", "1"))))
         self._load_models()
@@ -128,6 +130,20 @@ class InferenceEngine:
             model.load_state_dict(state)
         del state
         model.eval()
+        return model
+
+    def _get_model(self, key: str, architecture: str) -> torch.nn.Module:
+        """Reuse loaded weights between requests while respecting the cache limit."""
+        if key in self.loaded_models:
+            self.loaded_models.move_to_end(key)
+            return self.loaded_models[key]
+
+        model = self._load_model(key, architecture)
+        if self.model_cache_size:
+            self.loaded_models[key] = model
+            if len(self.loaded_models) > self.model_cache_size:
+                self.loaded_models.popitem(last=False)
+                gc.collect()
         return model
 
     def _load_validation_calibration(self) -> None:
@@ -185,7 +201,7 @@ class InferenceEngine:
                     self.probability_cache.move_to_end(cache_key)
                     member_probabilities.append(self.probability_cache[cache_key])
                     continue
-                model = self._load_model(key, architecture)
+                model = self._get_model(key, architecture)
                 with torch.inference_mode():
                     logits = model(normalized)
                     probabilities = torch.softmax(logits, dim=1)[0].cpu().numpy().copy()
@@ -207,7 +223,8 @@ class InferenceEngine:
                         ),
                     })
                 del logits, model
-                gc.collect()
+                if self.model_cache_size == 0:
+                    gc.collect()
             raw_prob = np.mean(member_probabilities, axis=0)
         calibration = self.calibration[profile_id]
         calibrated = _softmax_np(np.log(np.maximum(raw_prob[None, :], 1e-12)) / calibration["temperature"])[0]

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f4ed">
   <meta name="description" content="上傳茶葉照片，查看四類辨識結果與模型關注區域。">
   <title>茶葉研究室｜Tea Leaf AI</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261226.9">
+  <link rel="stylesheet" href="/static/styles.css?v=20261227.2">
 </head>
 <body>
   <div class="app-shell">
@@ -45,7 +45,7 @@
               <strong>拖曳照片到這裡</strong><span class="drop-hint">或點擊選取圖片</span><small>單張上限 12 MB</small>
             </label>
             <div class="sample-area" id="sample-area">
-              <div class="sample-heading"><strong>合成試用圖</strong><span>點選即可辨識</span></div>
+              <div class="sample-heading"><strong>合成試用圖</strong><span>點選載入圖片，再按開始辨識</span></div>
               <div class="sample-grid">
                 <button class="sample-card" type="button" data-sample="/static/samples/healthy.webp" data-name="健康葉範例.webp"><img src="/static/samples/healthy.webp" alt="健康茶葉範例"><span>健康葉</span></button>
                 <button class="sample-card" type="button" data-sample="/static/samples/red-spider.webp" data-name="紅蜘蛛危害範例.webp"><img src="/static/samples/red-spider.webp" alt="紅蜘蛛危害範例"><span>紅蜘蛛危害</span></button>
@@ -122,11 +122,11 @@
         </section>
         <details class="panel findings-panel"><summary class="panel-title-row"><div class="panel-heading"><span class="step-number">E</span><h2>E1–E9 實驗觀察</h2></div><span class="details-action">展開內容 <span aria-hidden="true">＋</span></span></summary><div class="findings-grid">
           <article class="finding"><span>E1 · 模型比較</span><strong>A+B 兼顧白底與合成情境</strong><p>正式測試 91.5%、合成圖 90.0%；不同資料情境沒有同一組模型都最高。</p></article>
-          <article class="finding"><span>E2 · 影像擾動</span><strong>模糊造成最大下降</strong><p>σ=4 時 Macro-F1 降至 0.483；亮度改變相對較能承受。</p></article>
+          <article class="finding"><span>E2 · 影像擾動</span><strong>模糊造成最大下降</strong><p>σ=4 時，未做背景替換的模型 Macro-F1 為 0.483；A+B 為 0.411。</p></article>
           <article class="finding"><span>E3 · 訓練策略</span><strong>背景替換改善合成測試</strong><p>E5 由 54.8% 升至 83.5%；白底測試沒有同幅度的提升。</p></article>
           <article class="finding"><span>E4 · Grad-CAM</span><strong>熱區只能當作線索</strong><p>熱力圖可能溢出葉片邊緣，無法證明模型理解病因。</p></article>
           <article class="finding"><span>E5 · 合成情境</span><strong>160 張 AI 影像壓力測試</strong><p>涵蓋四類與五種場景，不代表真實茶園表現。</p></article>
-          <article class="finding"><span>E6 · 信心與拒判</span><strong>低信心時保留覆核流程</strong><p>門檻由驗證集決定；保留約 88% 照片時，正式測試準確率約 93.9%。</p></article>
+          <article class="finding"><span>E6 · 信心與拒判</span><strong>低信心時保留覆核流程</strong><p>正式測試：A 保留 88% 照片時準確率 93.9%；A+B 保留 86.8% 時準確率 96.7%。</p></article>
           <article class="finding"><span>E7 · 訓練資料量</span><strong>更多資料仍有幫助</strong><p>MobileNetV2 Macro-F1 從 10% 資料量的 0.830 升至 70% 的 0.888。</p></article>
           <article class="finding"><span>E8 · 捷徑檢查</span><strong>單看背景線索表現低</strong><p>背景 8 個像素的準確率為 23.7%，低於最大類別基準 35.0%。</p></article>
           <article class="finding"><span>E9 · 跨資料集</span><strong>換資料來源後表現下降</strong><p>A+B 為 64.0%；資料含可能錯誤標籤，也沒有骨骼化類別。</p></article>
@@ -138,6 +138,6 @@
     </main>
   </div>
   <div id="toast" class="toast hidden" role="alert"></div>
-  <script src="/static/app.js?v=20261227.1" defer></script>
+  <script src="/static/app.js?v=20261227.4" defer></script>
 </body>
 </html>

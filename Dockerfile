@@ -3,7 +3,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     OMP_NUM_THREADS=1 \
-    MKL_NUM_THREADS=1
+    MKL_NUM_THREADS=1 \
+    TEA_MODEL_CACHE_SIZE=1
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \

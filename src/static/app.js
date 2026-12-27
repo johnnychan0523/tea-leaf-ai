@@ -5,8 +5,8 @@ const state = {
   hasResult: false,
   settingsVersion: 0,
   predicting: false,
-  pendingAuto: false,
-  autoTimer: null,
+  autoPredictTimer: null,
+  pendingAutoPrediction: false,
 };
 const byId = id => document.getElementById(id);
 const percent = value => `${(value * 100).toFixed(1)}%`;
@@ -54,10 +54,11 @@ function selectFile(file) {
     showToast('圖片超過 12 MB，請縮小後再上傳。');
     return false;
   }
+  clearTimeout(state.autoPredictTimer);
+  state.autoPredictTimer = null;
+  state.pendingAutoPrediction = false;
   state.file = file;
   state.settingsVersion += 1;
-  clearTimeout(state.autoTimer);
-  state.pendingAuto = false;
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = URL.createObjectURL(file);
   byId('image-preview').src = state.previewUrl;
@@ -72,10 +73,11 @@ function selectFile(file) {
 }
 
 function clearFile() {
+  clearTimeout(state.autoPredictTimer);
+  state.autoPredictTimer = null;
+  state.pendingAutoPrediction = false;
   state.file = null;
   state.settingsVersion += 1;
-  state.pendingAuto = false;
-  clearTimeout(state.autoTimer);
   if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   state.previewUrl = null;
   byId('image-file').value = '';
@@ -89,27 +91,16 @@ function clearFile() {
 function markResultStale() {
   if (state.hasResult && !byId('result-content').classList.contains('hidden')) {
     byId('result-content').classList.add('stale');
-    byId('result-model-tag').textContent = '更新中';
+    byId('result-model-tag').textContent = '請重新辨識';
   }
   if (!byId('gradcam-block').classList.contains('hidden')) {
     byId('gradcam-block').classList.add('stale');
   }
 }
 
-function scheduleAutoPrediction(delay = 500) {
-  clearTimeout(state.autoTimer);
-  if (!state.file) return;
-  state.autoTimer = setTimeout(() => {
-    state.autoTimer = null;
-    runPrediction();
-  }, delay);
-}
-
-function settingsChanged(autoUpdate = true) {
+function settingsChanged() {
   state.settingsVersion += 1;
-  if (!autoUpdate) state.pendingAuto = false;
   markResultStale();
-  if (autoUpdate) scheduleAutoPrediction();
 }
 
 byId('image-file').addEventListener('change', event => selectFile(event.target.files[0]));
@@ -129,7 +120,7 @@ document.querySelectorAll('.sample-card').forEach(button => button.addEventListe
     const response = await fetch(button.dataset.sample);
     if (!response.ok) throw new Error('範例照片讀取失敗');
     const blob = await response.blob();
-    if (selectFile(new File([blob], button.dataset.name, { type: 'image/webp' }))) runPrediction();
+    selectFile(new File([blob], button.dataset.name, { type: 'image/webp' }));
   } catch {
     showToast('範例照片讀取失敗，請稍後再試。');
   } finally {
@@ -143,20 +134,30 @@ function updatePreviewFilter() {
   const blur = Number(byId('blur').value);
   byId('image-preview').style.filter = `brightness(${brightness}) blur(${(blur * .65).toFixed(1)}px)`;
 }
+function scheduleSliderPrediction() {
+  if (!state.file || (!state.hasResult && !state.predicting)) return;
+  clearTimeout(state.autoPredictTimer);
+  state.autoPredictTimer = setTimeout(() => {
+    state.autoPredictTimer = null;
+    if (state.predicting) {
+      state.pendingAutoPrediction = true;
+      return;
+    }
+    runPrediction();
+  }, 450);
+}
 byId('brightness').addEventListener('input', event => {
   byId('brightness-value').textContent = `${Number(event.target.value).toFixed(1)}×`;
   updatePreviewFilter();
-  clearTimeout(state.autoTimer);
-  settingsChanged(false);
+  settingsChanged();
+  scheduleSliderPrediction();
 });
-byId('brightness').addEventListener('change', () => scheduleAutoPrediction(120));
 byId('blur').addEventListener('input', event => {
   byId('blur-value').textContent = `σ ${Number(event.target.value).toFixed(1)}`;
   updatePreviewFilter();
-  clearTimeout(state.autoTimer);
-  settingsChanged(false);
+  settingsChanged();
+  scheduleSliderPrediction();
 });
-byId('blur').addEventListener('change', () => scheduleAutoPrediction(120));
 byId('profile').addEventListener('change', () => {
   byId('profile-note').textContent = modelNames;
   settingsChanged();
@@ -176,7 +177,7 @@ function renderResult(data) {
   byId('confidence-value').textContent = percent(data.confidence);
   byId('status-badge').textContent = data.status_text;
   byId('status-badge').classList.toggle('review', !data.accepted);
-  byId('threshold-text').textContent = `拒判門檻 ${percent(data.threshold)}`;
+  byId('threshold-text').textContent = `低信心門檻 ${percent(data.threshold)}`;
   byId('top-two-text').textContent = data.top2.map(item => `${item.name} ${percent(item.probability)}`).join('　·　');
 
   const list = byId('probability-list');
@@ -262,14 +263,11 @@ function renderGradcams(maps) {
 
 async function runPrediction() {
   if (!state.file) return;
-  if (state.predicting) {
-    state.pendingAuto = true;
-    return;
-  }
-  clearTimeout(state.autoTimer);
-  state.autoTimer = null;
+  if (state.predicting) return;
+  clearTimeout(state.autoPredictTimer);
+  state.autoPredictTimer = null;
+  state.pendingAutoPrediction = false;
   state.predicting = true;
-  state.pendingAuto = false;
   const requestFile = state.file;
   const requestVersion = state.settingsVersion;
   const button = byId('predict-button');
@@ -314,17 +312,15 @@ async function runPrediction() {
     }
   } finally {
     state.predicting = false;
-    const rerun = state.pendingAuto && Boolean(state.file);
-    state.pendingAuto = false;
-    button.disabled = !state.file || rerun;
-    if (!rerun) byId('loading-state').classList.add('hidden');
-    if (rerun) {
-      clearTimeout(state.autoTimer);
-      state.autoTimer = setTimeout(() => {
-        state.autoTimer = null;
-        runPrediction();
-      }, 0);
+    button.disabled = !state.file;
+    byId('loading-state').classList.add('hidden');
+    const shouldRunPendingPrediction = state.pendingAutoPrediction;
+    state.pendingAutoPrediction = false;
+    if ((requestVersion !== state.settingsVersion || requestFile !== state.file) && !state.hasResult) {
+      byId('empty-result').classList.remove('hidden');
+      resetEmptyState();
     }
+    if (shouldRunPendingPrediction && state.file) setTimeout(() => runPrediction(), 0);
   }
 }
 
